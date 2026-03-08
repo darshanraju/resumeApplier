@@ -1,0 +1,252 @@
+{
+  "project": "JobApplicationAgent",
+  "branchName": "ralph/job-application-agent",
+  "description": "AI-powered job application agent that scrapes Greenhouse/Lever boards, filters by role/location/salary criteria, tailors resumes via Claude API, and submits applications with Telegram approval gate",
+  "userStories": [
+    {
+      "id": "US-001",
+      "title": "Project scaffold and environment configuration",
+      "description": "As a developer, I need a TypeScript project with environment configuration and SQLite schema so all subsequent features have a foundation to build on.",
+      "acceptanceCriteria": [
+        "TypeScript project initialized with tsconfig.json, package.json, and build script",
+        "Environment variables loaded from .env file using dotenv (ANTHROPIC_API_KEY, TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID, DATABASE_PATH, RESUME_FRONTEND_PATH, RESUME_FULLSTACK_PATH, DRY_RUN)",
+        "SQLite database created via better-sqlite3 with applied_jobs table: id (INTEGER PK), job_id (TEXT UNIQUE), platform (TEXT), company (TEXT), role (TEXT), job_url (TEXT), resume_used (TEXT), applied_at (DATETIME)",
+        "Database initialization runs on startup and is idempotent (CREATE TABLE IF NOT EXISTS)",
+        "Typecheck passes"
+      ],
+      "priority": 1,
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "US-002",
+      "title": "Telegram bot setup and message delivery",
+      "description": "As a user, I want to receive Telegram notifications so I know when applications are submitted and can approve pending ones.",
+      "acceptanceCriteria": [
+        "Telegram bot sends messages using Bot API via node-telegram-bot-api or raw HTTP",
+        "sendNotification(message: string) function sends a message to the configured TELEGRAM_CHAT_ID",
+        "Bot can send formatted messages with job title, company, location, salary, and job URL",
+        "Unit test confirms message formatting produces expected output",
+        "Typecheck passes"
+      ],
+      "priority": 2,
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "US-003",
+      "title": "Greenhouse job scraper",
+      "description": "As a developer, I need to scrape Greenhouse job boards to discover open engineering positions.",
+      "acceptanceCriteria": [
+        "Scraper accepts a list of company Greenhouse board URLs (e.g., https://boards.greenhouse.io/anthropic)",
+        "Extracts job listings with: job ID, title, location, URL",
+        "Returns structured array of JobListing objects: { jobId, platform: 'greenhouse', company, title, location, url }",
+        "Handles pagination if the board has multiple pages",
+        "Gracefully handles network errors and returns partial results with logged warnings",
+        "Typecheck passes"
+      ],
+      "priority": 3,
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "US-004",
+      "title": "Lever job scraper",
+      "description": "As a developer, I need to scrape Lever job boards to discover open engineering positions.",
+      "acceptanceCriteria": [
+        "Scraper accepts a list of company Lever board URLs (e.g., https://jobs.lever.co/openai)",
+        "Extracts job listings with: job ID, title, location, URL",
+        "Returns structured array of JobListing objects with platform: 'lever'",
+        "Uses Lever's JSON API endpoint (/jobs?mode=json) for structured data",
+        "Gracefully handles network errors and returns partial results with logged warnings",
+        "Typecheck passes"
+      ],
+      "priority": 4,
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "US-005",
+      "title": "Filter engine — role title and company matching",
+      "description": "As a user, I want jobs filtered by role title and company so only relevant positions reach the application stage.",
+      "acceptanceCriteria": [
+        "Accepts array of JobListing objects, returns filtered array",
+        "Passes Senior Full Stack Engineer and Senior Frontend Engineer titles at any company",
+        "Passes non-senior Full Stack Engineer and Frontend Engineer titles ONLY at Anthropic, OpenAI, Databricks, or Netflix",
+        "Rejects all other role titles (e.g., Backend Engineer, DevOps, Engineering Manager)",
+        "Title matching is case-insensitive and handles variations (e.g., Sr. = Senior, Full-Stack = Full Stack)",
+        "Unit tests cover: senior title at random company (pass), non-senior at target company (pass), non-senior at non-target company (reject), unrelated title (reject)",
+        "Typecheck passes"
+      ],
+      "priority": 5,
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "US-006",
+      "title": "Filter engine — location and salary filtering",
+      "description": "As a user, I want jobs filtered by location and salary so I only see SF-based or remote roles above my compensation threshold.",
+      "acceptanceCriteria": [
+        "Location filter passes: San Francisco, SF, Remote, Hybrid (case-insensitive, partial match)",
+        "Location filter rejects: New York, London, Austin (not SF and not remote)",
+        "Salary filter: if salary/TC is listed and below $350,000, reject the job",
+        "Salary filter: if salary is not listed, pass the job (best-effort)",
+        "Salary parsing handles formats: $350,000, $350K, $350k/yr, range 350K-400K (use upper bound)",
+        "Unit tests cover each scenario",
+        "Typecheck passes"
+      ],
+      "priority": 6,
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "US-007",
+      "title": "Filter engine — deduplication check",
+      "description": "As a developer, I need to ensure the agent never applies to the same job twice by checking the SQLite database.",
+      "acceptanceCriteria": [
+        "isDuplicate(jobId: string, platform: string): boolean checks applied_jobs table",
+        "Returns true if a row exists with matching job_id and platform",
+        "recordApplication(job: JobListing, resumeUsed: string): void inserts a row after successful application",
+        "Filter engine calls isDuplicate and removes duplicates from the candidate list",
+        "Unit test: insert a job, confirm isDuplicate returns true for it and false for a new ID",
+        "Typecheck passes"
+      ],
+      "priority": 7,
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "US-008",
+      "title": "Resume tailor via Claude API",
+      "description": "As a user, I want my resume bullet points rewritten to match each job description so my application is tailored without changing my actual work history.",
+      "acceptanceCriteria": [
+        "Reads both base resume PDFs and extracts text content",
+        "Selects Frontend resume for Frontend roles, Full Stack resume for Full Stack roles",
+        "Sends job description + selected base resume text to Claude API (claude-sonnet-4-20250514)",
+        "Prompt instructs Claude to rewrite ONLY bullet points under each role to mirror JD keywords and priorities; never modify contact info, company names, dates, education, or overall structure",
+        "Returns tailored resume text as structured data (JSON with sections)",
+        "Typecheck passes"
+      ],
+      "priority": 8,
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "US-009",
+      "title": "PDF generation from tailored resume",
+      "description": "As a developer, I need to generate a PDF from the tailored resume text so it can be uploaded to application forms.",
+      "acceptanceCriteria": [
+        "Uses pdf-lib to generate a formatted PDF from tailored resume data",
+        "Output PDF maintains professional formatting: consistent fonts, spacing, section headers",
+        "Contact info, company names, dates, and education render exactly as in the base resume",
+        "Only bullet points reflect the tailored content",
+        "Generated PDF saved to a temp directory with filename Darshan_Raju_[Company]_[Role].pdf",
+        "Typecheck passes"
+      ],
+      "priority": 9,
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "US-010",
+      "title": "Telegram approval gate",
+      "description": "As a user, I want to review each tailored application via Telegram and approve or reject it before the agent submits, so I maintain control over what gets sent.",
+      "acceptanceCriteria": [
+        "Bot sends approval request with: job title, company, location, salary (if known), job URL, and the tailored resume as a PDF attachment",
+        "Message includes inline keyboard buttons: Approve and Reject",
+        "Bot listens for callback query responses on those buttons",
+        "On Approve: returns approval signal to the pipeline so submission proceeds",
+        "On Reject: logs rejection, skips submission, does NOT record in applied_jobs",
+        "Timeout after 2 hours: auto-skip and log timed out",
+        "Typecheck passes"
+      ],
+      "priority": 10,
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "US-011",
+      "title": "Greenhouse application submitter via Playwright",
+      "description": "As a developer, I need to automate filling and submitting Greenhouse application forms so approved applications get submitted without manual effort.",
+      "acceptanceCriteria": [
+        "Navigates to Greenhouse job application URL",
+        "Fills standard fields: first name, last name, email, phone, LinkedIn URL",
+        "Uploads the tailored PDF resume to the resume upload field",
+        "Handles common additional fields: How did you hear about us? (fills Job Board)",
+        "Submits the form",
+        "Detects submission success (confirmation page or message)",
+        "If DRY_RUN=true, fills form but does NOT click submit — logs dry run, skipping submit",
+        "Typecheck passes"
+      ],
+      "priority": 11,
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "US-012",
+      "title": "Lever application submitter via Playwright",
+      "description": "As a developer, I need to automate filling and submitting Lever application forms.",
+      "acceptanceCriteria": [
+        "Navigates to Lever job application URL",
+        "Fills standard fields: full name, email, phone, LinkedIn URL, current company",
+        "Uploads the tailored PDF resume",
+        "Handles Lever's specific form structure (different from Greenhouse)",
+        "Submits the form and detects success",
+        "If DRY_RUN=true, fills form but does NOT click submit",
+        "Typecheck passes"
+      ],
+      "priority": 12,
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "US-013",
+      "title": "Pipeline orchestrator",
+      "description": "As a developer, I need a main orchestrator that ties scraping, filtering, tailoring, approval, and submission into one automated pipeline.",
+      "acceptanceCriteria": [
+        "Runs the full pipeline in sequence: scrape → filter → for each job: tailor resume → generate PDF → send for approval → on approve: submit → record in DB → notify",
+        "Handles errors per-job without crashing the entire run (try/catch per job, log and continue)",
+        "Logs summary at end: Run complete. Applied: N, Rejected: N, Skipped (duplicate): N, Errors: N",
+        "Respects DRY_RUN flag end-to-end",
+        "Typecheck passes"
+      ],
+      "priority": 13,
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "US-014",
+      "title": "Railway deployment with cron schedule",
+      "description": "As a user, I want the agent deployed to Railway running every 6 hours so applications are submitted automatically.",
+      "acceptanceCriteria": [
+        "Dockerfile builds and runs the TypeScript project",
+        "Railway cron configured to run every 6 hours",
+        "Environment variables configured in Railway dashboard (not committed to repo)",
+        "SQLite database stored on a Railway volume mount at /data/jobs.db so it persists across deploys",
+        "Logs are visible in Railway dashboard",
+        "Typecheck passes"
+      ],
+      "priority": 14,
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "US-015",
+      "title": "Dry-run end-to-end validation",
+      "description": "As a developer, I need a dry-run mode that validates the entire pipeline without submitting real applications, so I can test safely.",
+      "acceptanceCriteria": [
+        "DRY_RUN=true environment variable activates dry-run mode",
+        "Scraping and filtering run normally",
+        "Resume tailoring runs normally and generates PDFs",
+        "Telegram approval gate runs normally",
+        "Playwright fills forms but does NOT click submit",
+        "Application is NOT recorded in applied_jobs table during dry run",
+        "Telegram notification says DRY RUN prefix",
+        "Typecheck passes"
+      ],
+      "priority": 15,
+      "passes": false,
+      "notes": ""
+    }
+  ]
+}
