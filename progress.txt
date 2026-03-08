@@ -38,6 +38,18 @@
 - Applicant info (name, email, phone, LinkedIn) loaded from env vars: `APPLICANT_FIRST_NAME`, etc.
 - Greenhouse application URL: append `#app` to job URL to reach the application form
 - `submitGreenhouseApplication(config, job, resumePdfPath)` in `src/greenhouse-submitter.ts` — returns `SubmissionResult`
+- Lever application URL: append `/apply` to job URL to reach the application form
+- `submitLeverApplication(config, job, resumePdfPath)` in `src/lever-submitter.ts` — returns `SubmissionResult`
+- Lever form uses full name (combined first+last), not separate first/last fields
+- `applicantCurrentCompany` config field added for Lever's current company field
+- `SubmissionResult` type is defined separately in both greenhouse-submitter.ts and lever-submitter.ts (identical shape)
+- Board URLs configured via comma-separated env vars: `GREENHOUSE_BOARD_URLS`, `LEVER_BOARD_URLS` → parsed to `string[]` in Config
+- `fetchJobDescription(job)` in `src/pipeline.ts` — fetches from Greenhouse/Lever API, strips HTML, returns plain text
+- Greenhouse single job API: `https://boards-api.greenhouse.io/v1/boards/{company}/jobs/{id}` — `content` field is HTML
+- Lever single job API: `https://api.lever.co/v0/postings/{company}/{id}` — `descriptionPlain` or `description` (HTML) fields
+- Pipeline orchestrator: `runPipeline(config, db)` in `src/pipeline.ts` — returns `PipelineStats` { applied, rejected, skippedDuplicate, errors }
+- When mocking `database.js` in pipeline tests, must include `isDuplicate` since `filter.ts` imports it directly
+- Adding new fields to Config requires updating all test files that create Config objects (currently 5 test files)
 
 ---
 
@@ -166,4 +178,28 @@
   - `SubmissionResult` type: `{ success, message, dryRun }` provides structured feedback
   - Adding new fields to `Config` interface requires updating all test files that create Config objects
   - All 95 tests pass (9 new greenhouse-submitter tests + 86 existing)
+---
+
+## 2026-03-08 - US-012
+- What was implemented: Lever application submitter via Playwright — `submitLeverApplication`, `getLeverApplicationUrl` in `src/lever-submitter.ts`
+- Files changed: src/config.ts (added applicantCurrentCompany), .env.example (added APPLICANT_CURRENT_COMPANY), src/lever-submitter.ts (new), src/lever-submitter.test.ts (new, 11 tests), src/tailor.test.ts (updated Config), src/telegram.test.ts (updated Config), src/greenhouse-submitter.test.ts (updated Config)
+- **Learnings for future iterations:**
+  - Lever application forms use `/apply` appended to the job URL (vs `#app` for Greenhouse)
+  - Lever forms use full name field (not separate first/last) — combine from config
+  - Lever has a "current company" field not present in Greenhouse — added `applicantCurrentCompany` to Config
+  - Lever form selectors: `input[name="name"]`, `input[name="email"]`, `input[name="phone"]`, `input[name*="linkedin"]`, `input[name*="company"]`
+  - Adding new fields to Config still requires updating all test files that create Config objects (3 files updated)
+  - All 106 tests pass (11 new lever-submitter tests + 95 existing)
+---
+
+## 2026-03-08 - US-013
+- What was implemented: Pipeline orchestrator (`runPipeline`) that ties together scraping, filtering, resume tailoring, PDF generation, Telegram approval, application submission, and DB recording into one automated pipeline
+- Files changed: src/pipeline.ts (new), src/pipeline.test.ts (new, 13 tests), src/config.ts (added board URL fields), src/index.ts (updated to use pipeline), .env.example (added board URL vars), src/tailor.test.ts, src/telegram.test.ts, src/greenhouse-submitter.test.ts, src/lever-submitter.test.ts (all updated Config objects)
+- **Learnings for future iterations:**
+  - `fetchJobDescription(job)` fetches full job descriptions from platform APIs — Greenhouse returns HTML in `content`, Lever returns `descriptionPlain` or HTML `description`
+  - When mocking `database.js` in integration tests, include ALL exports used transitively (e.g., `isDuplicate` is imported by `filter.ts`)
+  - Pipeline scrapes Greenhouse and Lever in parallel using `Promise.all`, then filters sequentially: role → location → salary → dedup
+  - Dry run mode: submissions fill forms but don't click submit, applications are NOT recorded in DB
+  - Board URLs are comma-separated env vars parsed into `string[]` in Config
+  - All 119 tests pass (13 new pipeline tests + 106 existing)
 ---
