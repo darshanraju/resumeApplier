@@ -19,6 +19,21 @@
 - `JobListing` has optional `salary?: string` field — filters pass jobs with no salary (best-effort)
 - `isDuplicate(db, jobId, platform)` and `recordApplication(db, job, resumeUsed)` live in `src/database.ts`
 - `filterDuplicates(db, jobs)` in `src/filter.ts` — only filter function requiring DB access
+- Resume tailoring: `tailorResume(config, resumeText, jobDescription, jobTitle, company)` in `src/tailor.ts`
+- `selectResumePath(config, roleTitle)` picks frontend vs fullstack resume based on role title keywords
+- `extractPdfText(filePath)` uses `pdf-parse` for PDF text extraction
+- Claude API via `@anthropic-ai/sdk` — use model `claude-sonnet-4-0` for tailoring
+- `TailoredResume` interface: `{ contactInfo, summary, experience: ExperienceEntry[], education, skills }`
+- `ExperienceEntry`: `{ company, title, dates, bullets: string[] }`
+- Type declaration for `pdf-parse` in `src/pdf-parse.d.ts`
+- When mocking Anthropic SDK in tests, mock `globalThis.fetch` and return full message response shape
+- `generateResumePdf(resume, company, role)` in `src/pdf-generator.ts` — uses `pdf-lib` with `StandardFonts`
+- PDF output saved to `os.tmpdir()/job-application-agent/Darshan_Raju_{Company}_{Role}.pdf`
+- Telegram approval gate: `sendApprovalRequest(config, job, pdfPath)` sends PDF with inline keyboard, returns `message_id`
+- `waitForApproval(config, messageId, timeoutMs)` polls `getUpdates` for callback queries, returns `ApprovalResult` ("approved"|"rejected"|"timed_out")
+- Telegram `sendDocument` uses `FormData` (multipart) — no Content-Type header needed (browser auto-sets boundary)
+- `answerCallbackQuery` acknowledges button press to remove loading state on client
+- Use `any` type for `fetchSpy` in test files to avoid complex vitest mock type incompatibilities
 
 ---
 
@@ -95,4 +110,43 @@
   - `filterDuplicates` lives in `filter.ts` but takes a `Database.Database` instance — it's the only filter function that needs DB access
   - The `applied_jobs` table has a `UNIQUE(job_id, platform)` constraint, so same jobId on different platforms are treated as separate jobs
   - All 59 tests pass (7 new database tests + 52 existing)
+---
+
+## 2026-03-08 - US-008
+- What was implemented: Resume tailor via Claude API — `extractPdfText`, `selectResumePath`, `tailorResume` in `src/tailor.ts`
+- Files changed: package.json (added @anthropic-ai/sdk + pdf-parse), src/tailor.ts (new), src/tailor.test.ts (new, 11 tests), src/pdf-parse.d.ts (new type declaration)
+- **Learnings for future iterations:**
+  - Anthropic SDK uses `globalThis.fetch` under the hood — mock it with `vi.spyOn(globalThis, "fetch")` same as other HTTP tests
+  - Mock response must include full message shape: `{ id, type, role, content, model, stop_reason, stop_sequence, usage }`
+  - When accessing mock call args with strict types, cast via `unknown[]` first: `spy.mock.calls[0] as unknown[]`
+  - Claude may wrap JSON in markdown code fences — strip them before parsing
+  - `pdf-parse` is CJS, needs a `.d.ts` declaration file for TypeScript
+  - All 70 tests pass (11 new tailor tests + 59 existing)
+---
+
+## 2026-03-08 - US-009
+- What was implemented: PDF generation from tailored resume data using `pdf-lib` — `generateResumePdf` in `src/pdf-generator.ts`
+- Files changed: package.json (added pdf-lib), src/pdf-generator.ts (new), src/pdf-generator.test.ts (new, 7 tests)
+- **Learnings for future iterations:**
+  - `pdf-lib` uses `StandardFonts.Helvetica` and `StandardFonts.HelveticaBold` — no font file embedding needed
+  - PDF page coordinates start from bottom-left, so `y` decreases as content is drawn downward
+  - `wrapText` helper needed for long bullet points — `widthOfTextAtSize` measures text width for wrapping
+  - `ensureSpace` helper auto-adds new pages when content overflows
+  - Filename sanitized by replacing non-alphanumeric chars with underscores
+  - Output dir created with `fs.mkdirSync(dir, { recursive: true })` for idempotency
+  - All 77 tests pass (7 new PDF generator tests + 70 existing)
+---
+
+## 2026-03-08 - US-010
+- What was implemented: Telegram approval gate — `sendApprovalRequest`, `waitForApproval`, `formatApprovalCaption`, `answerCallbackQuery` in `src/telegram.ts`
+- Files changed: src/telegram.ts (added 4 functions + ApprovalResult type), src/telegram.test.ts (added 9 tests)
+- **Learnings for future iterations:**
+  - `sendDocument` requires multipart/form-data with `FormData` — use `new Blob([buffer])` for file uploads
+  - `getUpdates` with `allowed_updates: ["callback_query"]` and `offset` for polling callback responses
+  - `answerCallbackQuery` needed to acknowledge button press (otherwise Telegram shows loading spinner)
+  - Inline keyboard buttons use `callback_data` field for identifying which button was pressed
+  - `waitForApproval` polls with 3s interval and tracks `offset` to skip processed updates
+  - Use `any` type for `fetchSpy` variable to avoid complex vitest MockInstance type issues
+  - Tests with `sleep` calls take ~3s each — acceptable but could be optimized with dependency injection for sleep
+  - All 86 tests pass (9 new telegram tests + 77 existing)
 ---
