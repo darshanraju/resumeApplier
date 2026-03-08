@@ -53,6 +53,7 @@ function makeConfig(overrides: Partial<Config> = {}): Config {
     applicantEmail: "darshan@example.com",
     applicantPhone: "555-123-4567",
     applicantLinkedin: "https://linkedin.com/in/darshan",
+    applicantCurrentCompany: "Current Co",
     ...overrides,
   };
 }

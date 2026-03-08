@@ -15,6 +15,7 @@ export interface Config {
   applicantEmail: string;
   applicantPhone: string;
   applicantLinkedin: string;
+  applicantCurrentCompany: string;
 }
 
 export function loadConfig(): Config {
@@ -31,5 +32,6 @@ export function loadConfig(): Config {
     applicantEmail: process.env.APPLICANT_EMAIL ?? "",
     applicantPhone: process.env.APPLICANT_PHONE ?? "",
     applicantLinkedin: process.env.APPLICANT_LINKEDIN ?? "",
+    applicantCurrentCompany: process.env.APPLICANT_CURRENT_COMPANY ?? "",
   };
 }
