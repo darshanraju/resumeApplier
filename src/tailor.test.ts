@@ -10,6 +10,11 @@ const mockConfig: Config = {
   resumeFrontendPath: "/path/to/frontend-resume.pdf",
   resumeFullstackPath: "/path/to/fullstack-resume.pdf",
   dryRun: false,
+  applicantFirstName: "Darshan",
+  applicantLastName: "Raju",
+  applicantEmail: "darshan@example.com",
+  applicantPhone: "555-123-4567",
+  applicantLinkedin: "https://linkedin.com/in/darshan",
 };
 
 beforeEach(() => {

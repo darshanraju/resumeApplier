@@ -75,6 +75,11 @@ const mockConfig: Config = {
   resumeFrontendPath: "",
   resumeFullstackPath: "",
   dryRun: false,
+  applicantFirstName: "Darshan",
+  applicantLastName: "Raju",
+  applicantEmail: "darshan@example.com",
+  applicantPhone: "555-123-4567",
+  applicantLinkedin: "https://linkedin.com/in/darshan",
 };
 
 const sampleJob: JobInfo = {

@@ -10,6 +10,11 @@ export interface Config {
   resumeFrontendPath: string;
   resumeFullstackPath: string;
   dryRun: boolean;
+  applicantFirstName: string;
+  applicantLastName: string;
+  applicantEmail: string;
+  applicantPhone: string;
+  applicantLinkedin: string;
 }
 
 export function loadConfig(): Config {
@@ -21,5 +26,10 @@ export function loadConfig(): Config {
     resumeFrontendPath: process.env.RESUME_FRONTEND_PATH ?? "",
     resumeFullstackPath: process.env.RESUME_FULLSTACK_PATH ?? "",
     dryRun: process.env.DRY_RUN === "true",
+    applicantFirstName: process.env.APPLICANT_FIRST_NAME ?? "",
+    applicantLastName: process.env.APPLICANT_LAST_NAME ?? "",
+    applicantEmail: process.env.APPLICANT_EMAIL ?? "",
+    applicantPhone: process.env.APPLICANT_PHONE ?? "",
+    applicantLinkedin: process.env.APPLICANT_LINKEDIN ?? "",
   };
 }

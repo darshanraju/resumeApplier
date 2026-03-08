@@ -34,6 +34,10 @@
 - Telegram `sendDocument` uses `FormData` (multipart) — no Content-Type header needed (browser auto-sets boundary)
 - `answerCallbackQuery` acknowledges button press to remove loading state on client
 - Use `any` type for `fetchSpy` in test files to avoid complex vitest mock type incompatibilities
+- Playwright mocked via `vi.mock("playwright")` — return mock browser/page/locator objects for unit testing
+- Applicant info (name, email, phone, LinkedIn) loaded from env vars: `APPLICANT_FIRST_NAME`, etc.
+- Greenhouse application URL: append `#app` to job URL to reach the application form
+- `submitGreenhouseApplication(config, job, resumePdfPath)` in `src/greenhouse-submitter.ts` — returns `SubmissionResult`
 
 ---
 
@@ -149,4 +153,17 @@
   - Use `any` type for `fetchSpy` variable to avoid complex vitest MockInstance type issues
   - Tests with `sleep` calls take ~3s each — acceptable but could be optimized with dependency injection for sleep
   - All 86 tests pass (9 new telegram tests + 77 existing)
+---
+
+## 2026-03-08 - US-011
+- What was implemented: Greenhouse application submitter via Playwright — `submitGreenhouseApplication`, `getApplicationUrl` in `src/greenhouse-submitter.ts`
+- Files changed: package.json (added playwright), src/config.ts (added applicant fields), .env.example (added applicant vars), src/greenhouse-submitter.ts (new), src/greenhouse-submitter.test.ts (new, 9 tests), src/tailor.test.ts (updated Config), src/telegram.test.ts (updated Config)
+- **Learnings for future iterations:**
+  - Playwright's `chromium.launch()` + `page.goto()` pattern for browser automation
+  - Mock playwright with `vi.mock("playwright")` returning mock browser/page/locator chain — `locator().first()` must return same mock
+  - Greenhouse application forms use `#first_name`, `#last_name`, `#email`, `#phone` for standard fields
+  - LinkedIn and "How did you hear about us?" fields have variable selectors — try multiple selectors with fallback
+  - `SubmissionResult` type: `{ success, message, dryRun }` provides structured feedback
+  - Adding new fields to `Config` interface requires updating all test files that create Config objects
+  - All 95 tests pass (9 new greenhouse-submitter tests + 86 existing)
 ---
