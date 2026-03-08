@@ -217,3 +217,14 @@
   - No code changes needed — existing `DATABASE_PATH` env var support in config.ts handles Railway volume path
   - All 119 tests pass (no new tests — deployment config only)
 ---
+
+## 2026-03-08 - US-015
+- What was implemented: Dry-run end-to-end validation — verified all dry-run behaviors already implemented across pipeline, submitters, and telegram modules; added explicit tests for DRY RUN notification prefix and comprehensive dry-run flow validation
+- Files changed: src/pipeline.test.ts (added 2 tests)
+- **Learnings for future iterations:**
+  - Dry-run implementation was already complete across all modules from prior stories — US-015 primarily needed test coverage
+  - `dryPrefix` variable in pipeline.ts prefixes all user-visible messages with `[DRY RUN] ` when `config.dryRun` is true
+  - Both submitters (greenhouse/lever) check `config.dryRun` internally and skip the submit click
+  - Pipeline skips `recordApplication()` call when `config.dryRun` is true (line 182-184)
+  - All 121 tests pass (2 new dry-run validation tests + 119 existing)
+---

@@ -410,6 +410,104 @@ describe("runPipeline", () => {
     expect(database.recordApplication).not.toHaveBeenCalled();
   });
 
+  it("sends Telegram notification with DRY RUN prefix during dry run", async () => {
+    const greenhouse = await import("./greenhouse.js");
+    const tailor = await import("./tailor.js");
+    const pdfGen = await import("./pdf-generator.js");
+    const telegram = await import("./telegram.js");
+    const ghSubmitter = await import("./greenhouse-submitter.js");
+
+    const job: JobListing = {
+      jobId: "dry2",
+      platform: "greenhouse",
+      company: "anthropic",
+      title: "Senior Full Stack Engineer",
+      location: "San Francisco",
+      url: "https://boards.greenhouse.io/anthropic/jobs/dry2",
+    };
+
+    (greenhouse.scrapeGreenhouse as any).mockResolvedValue([job]);
+    vi.spyOn(globalThis, "fetch").mockResolvedValue({
+      ok: true,
+      json: async () => ({ content: "<p>JD</p>" }),
+    } as Response);
+    (tailor.extractPdfText as any).mockResolvedValue("Resume");
+    (tailor.selectResumePath as any).mockReturnValue("/path/to/resume.pdf");
+    (tailor.tailorResume as any).mockResolvedValue({
+      contactInfo: "D", summary: null, experience: [], education: "BS", skills: "TS",
+    });
+    (pdfGen.generateResumePdf as any).mockResolvedValue("/tmp/resume.pdf");
+    (telegram.sendApprovalRequest as any).mockResolvedValue(42);
+    (telegram.waitForApproval as any).mockResolvedValue("approved");
+    (ghSubmitter.submitGreenhouseApplication as any).mockResolvedValue({
+      success: true,
+      message: "dry run",
+      dryRun: true,
+    });
+
+    const config = makeConfig({ dryRun: true });
+    await runPipeline(config, mockDb);
+
+    expect(telegram.sendNotification).toHaveBeenCalledWith(
+      config,
+      expect.stringContaining("[DRY RUN]"),
+    );
+  });
+
+  it("dry run still runs scraping, filtering, tailoring, and approval", async () => {
+    const greenhouse = await import("./greenhouse.js");
+    const lever = await import("./lever.js");
+    const tailor = await import("./tailor.js");
+    const pdfGen = await import("./pdf-generator.js");
+    const telegram = await import("./telegram.js");
+    const ghSubmitter = await import("./greenhouse-submitter.js");
+
+    const job: JobListing = {
+      jobId: "dry3",
+      platform: "greenhouse",
+      company: "anthropic",
+      title: "Senior Full Stack Engineer",
+      location: "San Francisco",
+      url: "https://boards.greenhouse.io/anthropic/jobs/dry3",
+    };
+
+    (greenhouse.scrapeGreenhouse as any).mockResolvedValue([job]);
+    (lever.scrapeLever as any).mockResolvedValue([]);
+    vi.spyOn(globalThis, "fetch").mockResolvedValue({
+      ok: true,
+      json: async () => ({ content: "<p>JD</p>" }),
+    } as Response);
+    (tailor.extractPdfText as any).mockResolvedValue("Resume");
+    (tailor.selectResumePath as any).mockReturnValue("/path/to/resume.pdf");
+    (tailor.tailorResume as any).mockResolvedValue({
+      contactInfo: "D", summary: null, experience: [], education: "BS", skills: "TS",
+    });
+    (pdfGen.generateResumePdf as any).mockResolvedValue("/tmp/resume.pdf");
+    (telegram.sendApprovalRequest as any).mockResolvedValue(42);
+    (telegram.waitForApproval as any).mockResolvedValue("approved");
+    (ghSubmitter.submitGreenhouseApplication as any).mockResolvedValue({
+      success: true,
+      message: "dry run",
+      dryRun: true,
+    });
+
+    const config = makeConfig({ dryRun: true });
+    await runPipeline(config, mockDb);
+
+    // Scraping runs normally
+    expect(greenhouse.scrapeGreenhouse).toHaveBeenCalled();
+    expect(lever.scrapeLever).toHaveBeenCalled();
+    // Tailoring runs normally
+    expect(tailor.tailorResume).toHaveBeenCalled();
+    // PDF generation runs normally
+    expect(pdfGen.generateResumePdf).toHaveBeenCalled();
+    // Telegram approval gate runs normally
+    expect(telegram.sendApprovalRequest).toHaveBeenCalled();
+    expect(telegram.waitForApproval).toHaveBeenCalled();
+    // Submission still called (submitter handles dry-run internally)
+    expect(ghSubmitter.submitGreenhouseApplication).toHaveBeenCalled();
+  });
+
   it("routes Lever jobs to Lever submitter", async () => {
     const lever = await import("./lever.js");
     const tailor = await import("./tailor.js");
