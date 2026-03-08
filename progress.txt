@@ -1,0 +1,46 @@
+## Codebase Patterns
+- TypeScript project uses ESM modules (`"type": "module"` in package.json, `.js` extensions in imports)
+- Config loaded via `loadConfig()` from `src/config.ts`, returns typed `Config` object
+- Database initialized via `initDatabase(config)` from `src/database.ts`, returns `better-sqlite3` Database instance
+- Use `CREATE TABLE IF NOT EXISTS` for idempotent schema migrations
+- Build with `npm run build` (tsc), typecheck with `npm run typecheck` (tsc --noEmit)
+- Tests use vitest (`npm test`) — no vitest config file needed, works with tsconfig defaults
+- Telegram notifications via raw `fetch` to `https://api.telegram.org/bot{token}/sendMessage`
+- Module functions take `Config` object as first parameter (e.g., `sendNotification(config, message)`)
+- Shared types (e.g., `JobListing`) live in `src/types.ts` — import from `./types.js`
+- Greenhouse API: `https://boards-api.greenhouse.io/v1/boards/{company}/jobs?per_page=100&page=N`
+- Mock `globalThis.fetch` with `vi.spyOn(globalThis, "fetch")` for HTTP-dependent tests
+
+---
+
+## 2026-03-08 - US-001
+- What was implemented: Project scaffold with TypeScript, dotenv config, SQLite database schema
+- Files changed: package.json, tsconfig.json, .gitignore, .env.example, src/config.ts, src/database.ts, src/index.ts
+- **Learnings for future iterations:**
+  - Project uses ESM modules — all local imports need `.js` extension
+  - better-sqlite3 is synchronous, no async/await needed for DB operations
+  - Config defaults to `./jobs.db` for DATABASE_PATH if not set
+  - Use `DATABASE_PATH=:memory:` for testing
+---
+
+## 2026-03-08 - US-002
+- What was implemented: Telegram bot module with `sendNotification` (raw HTTP via fetch) and `formatJobMessage` (Markdown-formatted job details)
+- Files changed: src/telegram.ts, src/telegram.test.ts
+- **Learnings for future iterations:**
+  - Used raw `fetch` for Telegram Bot API instead of node-telegram-bot-api — keeps dependencies minimal since Node 18+ has built-in fetch
+  - `sendNotification(config, message)` takes the full Config object — consistent with how `initDatabase(config)` works
+  - `JobInfo` interface defined in telegram.ts: { title, company, location, salary?, url }
+  - Telegram messages use Markdown parse_mode for formatting (bold with `*text*`, links with `[text](url)`)
+  - First test file in the project — vitest works out of the box with no config file needed
+---
+
+## 2026-03-08 - US-003
+- What was implemented: Greenhouse job scraper using the public boards-api.greenhouse.io JSON API, with shared `JobListing` type
+- Files changed: src/types.ts (new), src/greenhouse.ts (new), src/greenhouse.test.ts (new)
+- **Learnings for future iterations:**
+  - Greenhouse has a public JSON API at `boards-api.greenhouse.io/v1/boards/{company}/jobs` — no scraping/HTML parsing needed
+  - API supports `per_page` and `page` params for pagination
+  - Company slug extracted from board URL path (e.g., `https://boards.greenhouse.io/anthropic` → `anthropic`)
+  - `JobListing` type in `src/types.ts` is shared across scrapers (greenhouse, lever) — `platform` is a union type
+  - Tests mock `globalThis.fetch` with `vi.spyOn` — clean pattern for testing HTTP calls without extra dependencies
+---
