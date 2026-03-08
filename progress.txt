@@ -50,6 +50,8 @@
 - Pipeline orchestrator: `runPipeline(config, db)` in `src/pipeline.ts` — returns `PipelineStats` { applied, rejected, skippedDuplicate, errors }
 - When mocking `database.js` in pipeline tests, must include `isDuplicate` since `filter.ts` imports it directly
 - Adding new fields to Config requires updating all test files that create Config objects (currently 5 test files)
+- Dockerfile: `node:20-slim` + `python3 make g++` (for better-sqlite3) + `npx playwright install --with-deps chromium`
+- Railway: cron in `railway.toml` `[deploy]` section, volume at `/data` for SQLite persistence
 
 ---
 
@@ -202,4 +204,16 @@
   - Dry run mode: submissions fill forms but don't click submit, applications are NOT recorded in DB
   - Board URLs are comma-separated env vars parsed into `string[]` in Config
   - All 119 tests pass (13 new pipeline tests + 106 existing)
+---
+
+## 2026-03-08 - US-014
+- What was implemented: Railway deployment configuration — Dockerfile for building/running the TypeScript project with Playwright, railway.toml with 6-hour cron schedule, .dockerignore
+- Files changed: Dockerfile (new), railway.toml (new), .dockerignore (new)
+- **Learnings for future iterations:**
+  - Dockerfile uses `node:20-slim` base image, needs `python3 make g++` for better-sqlite3 native compilation
+  - `npx playwright install --with-deps chromium` installs Chromium + system deps in Docker
+  - Railway cron schedule configured via `cronSchedule = "0 */6 * * *"` in railway.toml `[deploy]` section
+  - Railway volume mount at `/data` for persistent SQLite — set `DATABASE_PATH=/data/jobs.db` in Railway dashboard env vars
+  - No code changes needed — existing `DATABASE_PATH` env var support in config.ts handles Railway volume path
+  - All 119 tests pass (no new tests — deployment config only)
 ---
