@@ -16,6 +16,8 @@ export interface Config {
   applicantPhone: string;
   applicantLinkedin: string;
   applicantCurrentCompany: string;
+  greenhouseBoardUrls: string[];
+  leverBoardUrls: string[];
 }
 
 export function loadConfig(): Config {
@@ -33,5 +35,13 @@ export function loadConfig(): Config {
     applicantPhone: process.env.APPLICANT_PHONE ?? "",
     applicantLinkedin: process.env.APPLICANT_LINKEDIN ?? "",
     applicantCurrentCompany: process.env.APPLICANT_CURRENT_COMPANY ?? "",
+    greenhouseBoardUrls: (process.env.GREENHOUSE_BOARD_URLS ?? "")
+      .split(",")
+      .map((u) => u.trim())
+      .filter(Boolean),
+    leverBoardUrls: (process.env.LEVER_BOARD_URLS ?? "")
+      .split(",")
+      .map((u) => u.trim())
+      .filter(Boolean),
   };
 }
