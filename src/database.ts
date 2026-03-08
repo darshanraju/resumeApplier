@@ -31,3 +31,31 @@ export function initDatabase(config: Config): Database.Database {
 
   return db;
 }
+
+/**
+ * Check if a job has already been applied to.
+ */
+export function isDuplicate(
+  db: Database.Database,
+  jobId: string,
+  platform: string
+): boolean {
+  const row = db
+    .prepare("SELECT 1 FROM applied_jobs WHERE job_id = ? AND platform = ?")
+    .get(jobId, platform);
+  return row !== undefined;
+}
+
+/**
+ * Record a successful application in the database.
+ */
+export function recordApplication(
+  db: Database.Database,
+  job: { jobId: string; platform: string; company: string; title: string; url: string },
+  resumeUsed: string
+): void {
+  db.prepare(
+    `INSERT INTO applied_jobs (job_id, platform, company, role, job_url, resume_used)
+     VALUES (?, ?, ?, ?, ?, ?)`
+  ).run(job.jobId, job.platform, job.company, job.title, job.url, resumeUsed);
+}

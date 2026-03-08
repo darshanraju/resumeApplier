@@ -9,7 +9,16 @@
 - Module functions take `Config` object as first parameter (e.g., `sendNotification(config, message)`)
 - Shared types (e.g., `JobListing`) live in `src/types.ts` — import from `./types.js`
 - Greenhouse API: `https://boards-api.greenhouse.io/v1/boards/{company}/jobs?per_page=100&page=N`
+- Lever API: `https://api.lever.co/v0/postings/{company}?mode=json` — returns flat JSON array (no pagination needed)
 - Mock `globalThis.fetch` with `vi.spyOn(globalThis, "fetch")` for HTTP-dependent tests
+- Filter functions are pure (no Config dependency) — take `JobListing[]` and return `JobListing[]`
+- Title normalization: sr./sr → senior, full-stack → full stack, all lowercase
+- Target companies for non-senior roles: anthropic, openai, databricks, netflix (compared lowercase)
+- Location filter uses partial match against: san francisco, sf, remote, hybrid (all lowercase)
+- Salary parsing: `parseSalary()` handles $350,000 / $350K / $350k/yr / range 350K-400K (upper bound); returns null for unparseable
+- `JobListing` has optional `salary?: string` field — filters pass jobs with no salary (best-effort)
+- `isDuplicate(db, jobId, platform)` and `recordApplication(db, job, resumeUsed)` live in `src/database.ts`
+- `filterDuplicates(db, jobs)` in `src/filter.ts` — only filter function requiring DB access
 
 ---
 
@@ -43,4 +52,47 @@
   - Company slug extracted from board URL path (e.g., `https://boards.greenhouse.io/anthropic` → `anthropic`)
   - `JobListing` type in `src/types.ts` is shared across scrapers (greenhouse, lever) — `platform` is a union type
   - Tests mock `globalThis.fetch` with `vi.spyOn` — clean pattern for testing HTTP calls without extra dependencies
+---
+
+## 2026-03-08 - US-004
+- What was implemented: Lever job scraper using the public Lever JSON API (`api.lever.co/v0/postings/{company}?mode=json`)
+- Files changed: src/lever.ts (new), src/lever.test.ts (new)
+- **Learnings for future iterations:**
+  - Lever's JSON API returns a flat array of job objects — no pagination wrapper or meta object
+  - Lever API endpoint: `https://api.lever.co/v0/postings/{company}?mode=json`
+  - Company slug extracted from board URL same as Greenhouse (first path segment of `jobs.lever.co/{company}`)
+  - Lever job objects have `text` (title), `categories.location`, `hostedUrl`, and `id` (UUID string)
+  - No pagination needed for Lever — API returns all postings in one response
+---
+
+## 2026-03-08 - US-005
+- What was implemented: Filter engine for role title and company matching — `filterByRole` function in `src/filter.ts`
+- Files changed: src/filter.ts (new), src/filter.test.ts (new)
+- **Learnings for future iterations:**
+  - Filter functions are pure — no Config or DB dependency, just array in → array out
+  - Title normalization handles: Sr./sr → senior, Full-Stack → Full Stack, case-insensitive
+  - `isSenior` checks for senior, lead, staff, principal prefixes
+  - `isTargetRole` checks for full stack, fullstack, frontend, front end, front-end
+  - Target companies: anthropic, openai, databricks, netflix (case-insensitive comparison)
+  - 14 unit tests covering all acceptance criteria scenarios
+---
+
+## 2026-03-08 - US-006
+- What was implemented: Location and salary filter functions (`filterByLocation`, `filterBySalary`, `parseSalary`) in `src/filter.ts`, plus optional `salary` field on `JobListing`
+- Files changed: src/types.ts (added `salary?: string`), src/filter.ts (added 3 exported functions), src/filter.test.ts (added 23 tests)
+- **Learnings for future iterations:**
+  - Location filter uses simple partial match — `ACCEPTED_LOCATIONS` array checked via `includes` on lowercased location string
+  - Salary parser uses regex to handle K suffix, comma-separated numbers, and ranges — for ranges it extracts the upper bound
+  - Numbers < 10,000 are treated as K-scale (e.g., "350" → 350,000) to handle formats like "350K-400K" where K might not appear on both parts
+  - All 52 tests pass (37 filter tests + existing tests)
+---
+
+## 2026-03-08 - US-007
+- What was implemented: Deduplication check — `isDuplicate`, `recordApplication` in `src/database.ts`, and `filterDuplicates` in `src/filter.ts`
+- Files changed: src/database.ts (added isDuplicate + recordApplication), src/filter.ts (added filterDuplicates + imports), src/database.test.ts (new, 7 tests)
+- **Learnings for future iterations:**
+  - `isDuplicate` and `recordApplication` live in `database.ts` since they operate on the DB directly
+  - `filterDuplicates` lives in `filter.ts` but takes a `Database.Database` instance — it's the only filter function that needs DB access
+  - The `applied_jobs` table has a `UNIQUE(job_id, platform)` constraint, so same jobId on different platforms are treated as separate jobs
+  - All 59 tests pass (7 new database tests + 52 existing)
 ---

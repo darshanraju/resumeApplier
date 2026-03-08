@@ -1,3 +1,5 @@
+import type Database from "better-sqlite3";
+import { isDuplicate } from "./database.js";
 import { JobListing } from "./types.js";
 
 const TARGET_COMPANIES = ["anthropic", "openai", "databricks", "netflix"];
@@ -121,4 +123,14 @@ export function filterBySalary(jobs: JobListing[]): JobListing[] {
 
     return parsed >= SALARY_THRESHOLD;
   });
+}
+
+/**
+ * Filter out jobs that have already been applied to.
+ */
+export function filterDuplicates(
+  db: Database.Database,
+  jobs: JobListing[]
+): JobListing[] {
+  return jobs.filter((job) => !isDuplicate(db, job.jobId, job.platform));
 }
