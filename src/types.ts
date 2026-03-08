@@ -5,4 +5,5 @@ export interface JobListing {
   title: string;
   location: string;
   url: string;
+  salary?: string;
 }

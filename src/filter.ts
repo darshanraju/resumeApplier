@@ -56,3 +56,69 @@ export function filterByRole(jobs: JobListing[]): JobListing[] {
     return isTargetCompany(job.company);
   });
 }
+
+const ACCEPTED_LOCATIONS = ["san francisco", "sf", "remote", "hybrid"];
+
+/**
+ * Filter jobs by location.
+ * Passes: San Francisco, SF, Remote, Hybrid (case-insensitive, partial match).
+ * Rejects everything else.
+ */
+export function filterByLocation(jobs: JobListing[]): JobListing[] {
+  return jobs.filter((job) => {
+    const loc = job.location.toLowerCase();
+    return ACCEPTED_LOCATIONS.some((accepted) => loc.includes(accepted));
+  });
+}
+
+const SALARY_THRESHOLD = 350_000;
+
+/**
+ * Parse a salary string and return the numeric value.
+ * Handles: $350,000 | $350K | $350k/yr | 350K-400K (uses upper bound for ranges).
+ * Returns null if no salary can be parsed.
+ */
+export function parseSalary(salary: string): number | null {
+  // Remove $ signs and whitespace
+  const cleaned = salary.replace(/[$\s]/g, "");
+
+  // Check for range format (e.g., 350K-400K, 350,000-400,000)
+  const rangeMatch = cleaned.match(/(\d[\d,]*\.?\d*)\s*[kK]?\s*[-–]\s*(\d[\d,]*\.?\d*)\s*[kK]?/);
+  if (rangeMatch) {
+    const upper = rangeMatch[2].replace(/,/g, "");
+    const upperNum = parseFloat(upper);
+    // If the match included K after the upper bound, or the number is small enough to imply K
+    const hasK = /\d\s*[kK]/.test(cleaned.split(/[-–]/)[1]);
+    return hasK || upperNum < 10_000 ? upperNum * 1000 : upperNum;
+  }
+
+  // Single value (e.g., $350,000 or $350K or $350k/yr)
+  const singleMatch = cleaned.match(/(\d[\d,]*\.?\d*)\s*([kK])?\s*(\/\w+)?/);
+  if (singleMatch) {
+    const num = parseFloat(singleMatch[1].replace(/,/g, ""));
+    const hasKSuffix = singleMatch[2] !== undefined;
+    return hasKSuffix || num < 10_000 ? num * 1000 : num;
+  }
+
+  return null;
+}
+
+/**
+ * Filter jobs by salary.
+ * Rejects jobs with salary below $350,000.
+ * Passes jobs with no salary listed (best-effort).
+ */
+export function filterBySalary(jobs: JobListing[]): JobListing[] {
+  return jobs.filter((job) => {
+    if (!job.salary) {
+      return true;
+    }
+
+    const parsed = parseSalary(job.salary);
+    if (parsed === null) {
+      return true; // Can't parse → pass (best-effort)
+    }
+
+    return parsed >= SALARY_THRESHOLD;
+  });
+}

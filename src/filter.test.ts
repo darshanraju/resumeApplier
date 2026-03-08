@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { filterByRole } from "./filter.js";
+import { filterByRole, filterByLocation, filterBySalary, parseSalary } from "./filter.js";
 import { JobListing } from "./types.js";
 
 function makeJob(overrides: Partial<JobListing> = {}): JobListing {
@@ -96,5 +96,120 @@ describe("filterByRole", () => {
     const result = filterByRole(jobs);
     expect(result).toHaveLength(3);
     expect(result.map((j) => j.jobId)).toEqual(["1", "3", "5"]);
+  });
+});
+
+describe("filterByLocation", () => {
+  it("passes San Francisco", () => {
+    const jobs = [makeJob({ location: "San Francisco, CA" })];
+    expect(filterByLocation(jobs)).toHaveLength(1);
+  });
+
+  it("passes SF abbreviation", () => {
+    const jobs = [makeJob({ location: "SF, CA" })];
+    expect(filterByLocation(jobs)).toHaveLength(1);
+  });
+
+  it("passes Remote", () => {
+    const jobs = [makeJob({ location: "Remote" })];
+    expect(filterByLocation(jobs)).toHaveLength(1);
+  });
+
+  it("passes Hybrid", () => {
+    const jobs = [makeJob({ location: "Hybrid - San Francisco" })];
+    expect(filterByLocation(jobs)).toHaveLength(1);
+  });
+
+  it("passes remote case-insensitive", () => {
+    const jobs = [makeJob({ location: "REMOTE - US" })];
+    expect(filterByLocation(jobs)).toHaveLength(1);
+  });
+
+  it("passes partial match (location contains SF)", () => {
+    const jobs = [makeJob({ location: "SF Bay Area" })];
+    expect(filterByLocation(jobs)).toHaveLength(1);
+  });
+
+  it("rejects New York", () => {
+    const jobs = [makeJob({ location: "New York, NY" })];
+    expect(filterByLocation(jobs)).toHaveLength(0);
+  });
+
+  it("rejects London", () => {
+    const jobs = [makeJob({ location: "London, UK" })];
+    expect(filterByLocation(jobs)).toHaveLength(0);
+  });
+
+  it("rejects Austin", () => {
+    const jobs = [makeJob({ location: "Austin, TX" })];
+    expect(filterByLocation(jobs)).toHaveLength(0);
+  });
+});
+
+describe("parseSalary", () => {
+  it("parses $350,000", () => {
+    expect(parseSalary("$350,000")).toBe(350_000);
+  });
+
+  it("parses $350K", () => {
+    expect(parseSalary("$350K")).toBe(350_000);
+  });
+
+  it("parses $350k/yr", () => {
+    expect(parseSalary("$350k/yr")).toBe(350_000);
+  });
+
+  it("parses range 350K-400K (uses upper bound)", () => {
+    expect(parseSalary("350K-400K")).toBe(400_000);
+  });
+
+  it("parses range $300,000-$400,000 (uses upper bound)", () => {
+    expect(parseSalary("$300,000-$400,000")).toBe(400_000);
+  });
+
+  it("returns null for unparseable string", () => {
+    expect(parseSalary("competitive")).toBeNull();
+  });
+});
+
+describe("filterBySalary", () => {
+  it("passes jobs with salary at threshold ($350,000)", () => {
+    const jobs = [makeJob({ salary: "$350,000" })];
+    expect(filterBySalary(jobs)).toHaveLength(1);
+  });
+
+  it("passes jobs with salary above threshold ($400K)", () => {
+    const jobs = [makeJob({ salary: "$400K" })];
+    expect(filterBySalary(jobs)).toHaveLength(1);
+  });
+
+  it("rejects jobs with salary below threshold ($300,000)", () => {
+    const jobs = [makeJob({ salary: "$300,000" })];
+    expect(filterBySalary(jobs)).toHaveLength(0);
+  });
+
+  it("rejects jobs with salary below threshold ($200K)", () => {
+    const jobs = [makeJob({ salary: "$200K" })];
+    expect(filterBySalary(jobs)).toHaveLength(0);
+  });
+
+  it("passes jobs with no salary listed", () => {
+    const jobs = [makeJob()];
+    expect(filterBySalary(jobs)).toHaveLength(1);
+  });
+
+  it("passes jobs with unparseable salary", () => {
+    const jobs = [makeJob({ salary: "competitive" })];
+    expect(filterBySalary(jobs)).toHaveLength(1);
+  });
+
+  it("uses upper bound for salary range (350K-400K passes)", () => {
+    const jobs = [makeJob({ salary: "350K-400K" })];
+    expect(filterBySalary(jobs)).toHaveLength(1);
+  });
+
+  it("rejects range where upper bound is below threshold (200K-300K)", () => {
+    const jobs = [makeJob({ salary: "200K-300K" })];
+    expect(filterBySalary(jobs)).toHaveLength(0);
   });
 });
